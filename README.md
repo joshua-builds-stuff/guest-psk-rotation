@@ -4,6 +4,11 @@
 to a random, school-safe word. Run `python setup_guest_wlan.py` once, then
 schedule `python rotate_guest_password.py`. Python standard library only.
 
+<!-- wtfm:revision -->
+> Documents **unversioned** (`52b067c`) · Doc revision **1** · Updated 2026-12-01
+> Latest change: Mist API requests are limited to https Mist cloud hosts; redirects are not followed.
+<!-- /wtfm:revision -->
+
 ```mermaid
 flowchart LR
     S[setup_guest_wlan.py<br/>run once] -->|validate org, pick SSID| M[(Mist API<br/>allowed Mist clouds, https only)]
