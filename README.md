@@ -1,5 +1,20 @@
 # Guest WiFi Password Rotation (Juniper Mist)
 
+**TL;DR:** Rotates the guest captive-portal password on one Juniper Mist WLAN
+to a random, school-safe word. Run `python setup_guest_wlan.py` once, then
+schedule `python rotate_guest_password.py`. Python standard library only.
+
+```mermaid
+flowchart LR
+    S[setup_guest_wlan.py<br/>run once] -->|validate org, pick SSID| M[(Mist API<br/>allowed Mist clouds, https only)]
+    S -->|one locked write| E[.env]
+    E --> R[rotate_guest_password.py<br/>scheduled]
+    R -->|GET WLAN, PUT portal, GET to confirm| M
+    R --> C[current_password.txt<br/>password_history.log]
+```
+
+*Setup selects the guest SSID once; each rotation reads `.env`, updates only `portal.password` in Mist, and saves the new word locally.*
+
 Two small, self-contained Python tools for a school's guest WiFi. They rotate
 the **guest captive-portal password** on a Mist WLAN to a new, easy-to-remember,
 school-safe word (for example `apples`, `rainbow`, `penguin`). The password is
@@ -12,7 +27,9 @@ each at least 6 characters long.
   set a new random password. Runs fully **unattended** — no prompts.
 
 Both scripts use the **Python standard library only** (no `pip install`), and the
-only network traffic is to the Mist API.
+only network traffic is to the Mist API. Each request goes over `https` to one
+of the twelve Mist cloud hosts, and HTTP redirects are not followed. See
+[SECURITY.md](SECURITY.md#outbound-requests).
 
 Operator steps are in [docs/usage.md](docs/usage.md). Token handling, plaintext
 password files, the lock, and the portal update are in [SECURITY.md](SECURITY.md).
@@ -429,7 +446,8 @@ python -c "import rotate_guest_password as r; w=r._WORDS; print(len(w),'words; s
 | 3 | Mist API / network error (see below) |
 
 **Exit 1** from `rotate_guest_password.py` covers a missing or invalid `.env`,
-a `MIST_API_URL` host outside the twelve Mist clouds, another run holding
+a `MIST_API_URL` that is not a bare `https` URL for one of the twelve Mist
+clouds (for example `http://`, a non-default port, or an added path), another run holding
 `rotate.lock`, a local password-file failure after Mist has accepted the new
 password, and Ctrl-C (`Interrupted.`).
 
@@ -464,6 +482,16 @@ ERROR: Timed out after 30s waiting for the Mist API to respond.
 `URLError`, `OSError`, and `http.client.HTTPException` raised during the call
 use the same exit **3** path, with
 `ERROR: Connection error reaching Mist API: ...`.
+
+A Mist id in `.env` with characters other than letters, digits, `-`, or `_`
+is refused before any request is sent. That is also exit **3**:
+
+```
+ERROR: Refusing Mist API request: invalid characters in the API path.
+```
+
+An HTTP redirect (3xx) from Mist is not followed. The scripts treat it as an
+HTTP error with that status.
 
 If reading the body of an HTTP **error** response fails with `OSError` or
 `http.client.HTTPException` (for example `IncompleteRead` or

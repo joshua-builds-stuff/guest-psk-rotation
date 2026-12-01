@@ -52,6 +52,36 @@ it as a secret: move it into place or delete it, and do not commit it.
 
 On Unix those files are mode `0o600`. See [Local file modes](#local-file-modes).
 
+## Outbound requests
+
+Both scripts send the API token only to the Mist cloud. Every request goes
+through one check (`_mist_url`) before it is sent, so a changed `.env` or a
+typed org id cannot point a request at another host.
+
+- The base URL must be `https`, on the default port, with no user name,
+  password, path, query, or fragment.
+- The host must be one of the twelve Mist clouds in `CLOUD_ENDPOINTS`
+  (`setup_guest_wlan.py`) and `_ALLOWED_HOSTS` (`rotate_guest_password.py`).
+- The API path may contain only `/`, letters, digits, `-`, and `_`, plus an
+  optional query of the same characters with `=` and `&`. That refuses `..`,
+  `@`, `#`, `\`, and percent-encoding.
+- HTTP redirects are not followed. A 3xx response is handled as an HTTP
+  error, so the `Authorization` header is never sent to a redirect target.
+
+A refused request is not sent. Rotation exits **1** when `.env` has a bad
+`MIST_API_URL`, with one of these messages:
+
+```
+ERROR: MIST_API_URL must use https on the default port.
+ERROR: MIST_API_URL must be a bare Mist cloud host, such as https://api.mist.com.
+ERROR: MIST_API_URL host '<host>' is not a recognized Mist cloud.
+```
+
+A bad id in the path exits **3** with
+`ERROR: Refusing Mist API request: invalid characters in the API path.`
+Setup reports a bad cloud URL as `Unrecognized Mist cloud URL` at the
+credential check.
+
 ## Local file modes
 
 Secret files and their replacement temp files are opened with mode `0o600`

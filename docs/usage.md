@@ -135,8 +135,8 @@ dry run does not write a backup and does not change Mist.
 
 What it does:
 
-- Loads `.env` (exit **1** if it is missing, incomplete, or the API host is
-  not one of the twelve clouds).
+- Loads `.env` (exit **1** if it is missing, incomplete, or `MIST_API_URL` is
+  not a bare `https` URL for one of the twelve clouds).
 - Does **not** lock `rotate.lock`.
 - GETs the configured WLAN.
 - Exits **2** if `portal.auth` is not `password`, or if `portal.auth` is
@@ -274,9 +274,9 @@ writes its own pid line.
 | Code | `rotate_guest_password.py` | `setup_guest_wlan.py` |
 |------|----------------------------|------------------------|
 | 0 | Password rotated, or `--dry-run` finished | Setup finished and printed `SETUP COMPLETE` |
-| 1 | Bad or missing `.env`, API host not a Mist cloud, lock busy, local password file failed after Mist accepted the password, or Ctrl-C | Credential prompt cancelled, a rotation holds `rotate.lock` (credentials and the WLAN were not saved), `.env` / STALE write failed, or Ctrl-C. A mode-only failure after replace still exits 1 but keeps the new file contents |
+| 1 | Bad or missing `.env`, `MIST_API_URL` not a bare `https` Mist cloud URL, lock busy, local password file failed after Mist accepted the password, or Ctrl-C | Credential prompt cancelled, a rotation holds `rotate.lock` (credentials and the WLAN were not saved), `.env` / STALE write failed, or Ctrl-C. A mode-only failure after replace still exits 1 but keeps the new file contents |
 | 2 | `portal.auth` is not `password`, or `portal.passphrase_enabled` is not exactly true. Nothing was PUT | Not used |
-| 3 | Mist HTTP error, timeout (30s), connection error, non-JSON success body, or read-back mismatch | Same Mist failures on later steps; list-page failure; 401/403 while reading the chosen WLAN; validation retry declined |
+| 3 | Mist HTTP error (including a 3xx redirect, which is not followed), timeout (30s), connection error, non-JSON success body, an id in `.env` with characters the API path does not allow, or read-back mismatch | Same Mist failures on later steps; list-page failure; 401/403 while reading the chosen WLAN; validation retry declined |
 
 Timeout text, both scripts:
 

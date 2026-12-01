@@ -24,9 +24,9 @@ def _run(detail_responses, inputs):
     """Run choose_guest_wlan with scripted API responses and prompt input."""
     responses = iter(detail_responses)
 
-    def fake_request(method, api_url, token, path, body=None):
-        if path == "/orgs/org/wlans":
-            return 200, WLANS
+    def fake_request(method, api_url, token, path, body=None, with_headers=False):
+        if path.startswith("/orgs/org/wlans?"):
+            return 200, WLANS, {}
         return next(responses)
 
     out, err = io.StringIO(), io.StringIO()

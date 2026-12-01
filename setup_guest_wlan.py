@@ -39,13 +39,14 @@ exit 3, with no traceback. The response body is not included. See README.md.
 import http.client
 import json
 import os
+import re
 import socket
 import sys
 import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ENV_PATH = SCRIPT_DIR / ".env"
@@ -70,25 +71,63 @@ CLOUD_ENDPOINTS = {
     "11": ("APAC 02",   "https://api.gc5.mist.com"),
     "12": ("APAC 03",   "https://api.gc7.mist.com"),
 }
-_ALLOWED_HOSTS = frozenset(urlparse(url).hostname for _, url in CLOUD_ENDPOINTS.values())
+_ALLOWED_HOSTS = frozenset(urlsplit(url).hostname for _, url in CLOUD_ENDPOINTS.values())
 
 
 # --------------------------------------------------------------------------- #
 # Mist API (stdlib urllib only)
 # --------------------------------------------------------------------------- #
 
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse HTTP redirects so the API token is never sent to another URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect())
+_SAFE_PATH = re.compile(r"(?:/[A-Za-z0-9_-]+)+(?:\?[A-Za-z0-9_=&-]*)?")
+
+
+def mist_api_url_error(api_url):
+    """Return why api_url is not an allowed Mist cloud base URL, or None if it is."""
+    try:
+        parts = urlsplit(api_url.rstrip("/"))
+        port = parts.port
+    except ValueError:
+        return "MIST_API_URL is not a valid URL."
+    host = parts.hostname or ""
+    if host not in _ALLOWED_HOSTS:
+        return f"MIST_API_URL host '{host}' is not a recognized Mist cloud."
+    if parts.scheme != "https" or port not in (None, 443):
+        return "MIST_API_URL must use https on the default port."
+    if parts.username or parts.password or parts.path or parts.query or parts.fragment:
+        return "MIST_API_URL must be a bare Mist cloud host, such as https://api.mist.com."
+    return None
+
+
+def _mist_url(api_url, path):
+    """Build a Mist API URL; refuse anything outside the allowed Mist clouds."""
+    error = mist_api_url_error(api_url)
+    if error:
+        raise RuntimeError(f"Refusing Mist API request: {error}")
+    if not _SAFE_PATH.fullmatch(path):
+        raise RuntimeError("Refusing Mist API request: invalid characters in the API path.")
+    return f"https://{urlsplit(api_url).hostname}/api/v1{path}"
+
 def mist_request(method, api_url, token, path, body=None, with_headers=False):
     """Perform a Mist API request. Returns (status_code, parsed_json_or_text).
 
     With with_headers=True, returns (status_code, body, headers).
     """
-    url = f"{api_url.rstrip('/')}/api/v1{path}"
+    url = _mist_url(api_url, path)
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Authorization", f"Token {token}")
     req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=API_TIMEOUT) as resp:
+        with _OPENER.open(req, timeout=API_TIMEOUT) as resp:
             raw = resp.read()
             try:
                 parsed = json.loads(raw) if raw else None
@@ -144,7 +183,7 @@ def mist_get_all(cfg, path, what):
 
 def validate_credentials(api_url, token, org_id):
     """Return (ok, org_name_or_error) for the given credentials."""
-    if (urlparse(api_url).hostname or "") not in _ALLOWED_HOSTS:
+    if mist_api_url_error(api_url):
         return False, "Unrecognized Mist cloud URL"
     try:
         status, body = mist_request("GET", api_url, token, f"/orgs/{org_id}")
