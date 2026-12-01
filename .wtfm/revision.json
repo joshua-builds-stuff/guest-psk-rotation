@@ -1,0 +1,13 @@
+{
+  "docs": {
+    "README.md": {
+      "commit": "52b067c",
+      "content_hash": "76e1b5e5463e1f61",
+      "last_note": "Mist API requests are limited to https Mist cloud hosts; redirects are not followed.",
+      "product_version": "unversioned",
+      "revision": 1,
+      "updated": "2026-12-01"
+    }
+  },
+  "schema": 1
+}

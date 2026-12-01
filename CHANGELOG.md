@@ -203,4 +203,20 @@ Python 3.8+, no `pip` install, and the `.env` key names are unchanged.
   [#46](https://github.com/joshua-builds-stuff/guest-psk-rotation/pull/46)
   ([#44](https://github.com/joshua-builds-stuff/guest-psk-rotation/issues/44)).
 
+## 2026-12-01
+
+**Revision: minor**
+
+### Security
+
+- Both scripts check every Mist API request before they send it. The base
+  URL must be `https` on the default port, with a host from the twelve Mist
+  clouds and no user info, path, query, or fragment. The API path may
+  contain only letters, digits, `-`, `_`, and `/` (plus a simple query).
+  HTTP redirects are no longer followed, so the API token is never sent to
+  a redirect target. A bad `MIST_API_URL` in `.env` exits **1**; a refused
+  path exits **3**; a 3xx response is handled as an HTTP error. This
+  resolves the static-analysis SSRF findings on the `urlopen` calls in
+  `rotate_guest_password.py` and `setup_guest_wlan.py`.
+
 Python 3.8+, no `pip` install, and the `.env` key names are unchanged.

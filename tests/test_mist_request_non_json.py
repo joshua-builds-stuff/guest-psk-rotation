@@ -46,7 +46,7 @@ class MistRequestNonJsonTests(unittest.TestCase):
     def test_non_json_200_raises_runtime_error_without_body(self):
         for mod in self.MODULES:
             with self.subTest(module=mod.__name__):
-                with mock.patch.object(mod.urllib.request, "urlopen",
+                with mock.patch.object(mod._OPENER, "open",
                                        return_value=_FakeResponse(HTML_BODY)):
                     with self.assertRaises(RuntimeError) as ctx:
                         mod.mist_request("GET", "https://api.mist.com", "tok", "/orgs/o")
@@ -58,7 +58,7 @@ class MistRequestNonJsonTests(unittest.TestCase):
     def test_non_utf8_200_raises_runtime_error(self):
         for mod in self.MODULES:
             with self.subTest(module=mod.__name__):
-                with mock.patch.object(mod.urllib.request, "urlopen",
+                with mock.patch.object(mod._OPENER, "open",
                                        return_value=_FakeResponse(b"\xff\xfe\x00garbage")):
                     with self.assertRaises(RuntimeError):
                         mod.mist_request("GET", "https://api.mist.com", "tok", "/orgs/o")
@@ -66,12 +66,12 @@ class MistRequestNonJsonTests(unittest.TestCase):
     def test_valid_json_and_empty_200_still_parse(self):
         for mod in self.MODULES:
             with self.subTest(module=mod.__name__):
-                with mock.patch.object(mod.urllib.request, "urlopen",
+                with mock.patch.object(mod._OPENER, "open",
                                        return_value=_FakeResponse(b'{"a": 1}')):
                     self.assertEqual(
                         mod.mist_request("GET", "https://api.mist.com", "tok", "/x"),
                         (200, {"a": 1}))
-                with mock.patch.object(mod.urllib.request, "urlopen",
+                with mock.patch.object(mod._OPENER, "open",
                                        return_value=_FakeResponse(b"")):
                     self.assertEqual(
                         mod.mist_request("GET", "https://api.mist.com", "tok", "/x"),
@@ -80,7 +80,7 @@ class MistRequestNonJsonTests(unittest.TestCase):
     def test_non_json_http_error_does_not_raise_decode_error(self):
         for mod in self.MODULES:
             with self.subTest(module=mod.__name__):
-                with mock.patch.object(mod.urllib.request, "urlopen",
+                with mock.patch.object(mod._OPENER, "open",
                                        side_effect=_http_error(HTML_BODY)):
                     status, _detail = mod.mist_request(
                         "GET", "https://api.mist.com", "tok", "/x")
@@ -104,7 +104,7 @@ class RotateExitCodeTests(unittest.TestCase):
                 def getcode(self): return 200
                 def __enter__(self): return self
                 def __exit__(self, *a): return False
-            urllib.request.urlopen = lambda *a, **k: R()
+            urllib.request.OpenerDirector.open = lambda *a, **k: R()
             sys.argv = ["rotate_guest_password.py", "--env", {str(env_file)!r}, "--dry-run"]
             runpy.run_path({str(REPO / "rotate_guest_password.py")!r}, run_name="__main__")
         """)

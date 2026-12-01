@@ -44,7 +44,7 @@ class HttpErrorBodyReadTests(unittest.TestCase):
             for make_exc in self.READ_ERRORS:
                 exc = make_exc()
                 with self.subTest(module=mod.__name__, exc=type(exc).__name__):
-                    with mock.patch.object(mod.urllib.request, "urlopen",
+                    with mock.patch.object(mod._OPENER, "open",
                                            side_effect=_http_error(exc)):
                         with self.assertRaises(RuntimeError) as ctx:
                             mod.mist_request("GET", "https://api.mist.com",
@@ -72,7 +72,7 @@ class RotateExitCodeTests(unittest.TestCase):
                 def close(self): pass
             def boom(*a, **k):
                 raise urllib.error.HTTPError("u", 503, "x", {{}}, B())
-            urllib.request.urlopen = boom
+            urllib.request.OpenerDirector.open = boom
             sys.argv = ["rotate_guest_password.py", "--env", {str(env_file)!r}, "--dry-run"]
             runpy.run_path({str(REPO / "rotate_guest_password.py")!r}, run_name="__main__")
         """)
